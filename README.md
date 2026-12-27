@@ -1,6 +1,6 @@
 # Neon Siege Breaker for VioletOS
 
-Neon Siege Breaker is a portrait arcade game by Bret Padres. Break the brick formations, catch Reactor Cells and dodge enemy fire. The game runs offline and requests only audio output. The native code is in `apps/neon-siege-b`. This is the native VioletOS version of the [web game](https://github.com/padresb/breaker).
+Neon Siege Breaker is a portrait arcade brick breaker game. Break the brick formations, catch Reactor Cells and dodge enemy fire. The game runs offline and requests only audio output. The native code is in `apps/neon-siege-b`. This is the native VioletOS version of the [web game](https://github.com/padresb/breaker).
 
 [Suggest a feature or report a bug](https://github.com/padresb/violetos-neon-siege-breaker/issues/new). GitHub issues are public. Include your wave and game version, and leave out any private information.
 
