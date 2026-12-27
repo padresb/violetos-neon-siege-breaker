@@ -175,10 +175,6 @@ fn damage_variants_are_distinct_and_progressive() {
     }
 }
 
-#[cfg(target_os="macos")]
-#[path="design_review.rs"]
-mod design_review;
-
 #[test]
 fn assembly_animates_without_advancing_a_run() {
     let mut ui=Session::new();

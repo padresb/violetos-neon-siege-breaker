@@ -62,9 +62,9 @@ If a checkpoint is damaged or missing, the game can restore the previous valid c
 - `assembly.rs` animates the menu independently of gameplay. After the wall locks, only its animated region refreshes at 12.5 Hz. `hybrid.rs` draws the brick housings. `view.rs`, `arena.rs` and `art.rs` handle visual effects, gameplay and navigation.
 - `sound.rs` mixes effects with the streaming decoder in `music.rs` off the main thread. The nine mono MP3s use 16 kHz at 32 kb/s. The first track repeats on wave 10. Music pauses outside play. Initial levels are 80% effects and 30% music. Legacy saves use their existing sound switch for both channels.
 
-## Optional asset regeneration
+## Optional soundtrack conversion
 
-The checked-in game assets are ready to build. To regenerate the phone audio from the original web assets, run `sh pack-music.sh /path/to/web/assets` with ffmpeg on the path. The optional `pack-art.swift` script expects the original `Watcher-Hybrid-Matte.png` and `Hybrid-Matte.png` design sources in a local `concepts` folder. It writes the prefiltered BGRA textures used by the phone.
+The repository includes all artwork and music needed to build the game. To regenerate the phone soundtrack from the [web game's audio files](https://github.com/padresb/breaker/tree/main/assets), install FFmpeg and run `sh pack-music.sh /path/to/web/assets` from the repository root.
 
 ## License
 
