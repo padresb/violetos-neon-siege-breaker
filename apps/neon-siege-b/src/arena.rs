@@ -241,12 +241,10 @@ impl Effects {
             return;
         }
         let (msg,col)=if let Some((text,col,_))=&self.note {(text.as_str(),*col)}
-            else if g.ready && ui.mouse {("Move to position · Click to fire",WHITE)}
             else if g.ready {("Drag up to aim · Release to fire",WHITE)}
             else if drive {("OVERDRIVE",GOLD)}
             else if g.finale {("SIEGE FINALE",PINK)}
-            else if ui.mouse {("Mouse or arrow keys",SOFT)}
-            else {("Slide to steer",SOFT)};
+            else {("Slide here to steer",SOFT)};
         center(c,f,msg,360,1314,31,col);
         for x in (70..661).step_by(20) {
             let dy=if x%100==70 {13}else{6};
@@ -259,8 +257,8 @@ impl Effects {
             if t>0. {text.push_str(&format!("{} {}s   ",ch,t.ceil() as u32));}
         }
         if g.shield {text.push_str("B");}
-        let status=if !text.is_empty() {text.trim()} else if g.ready && ui.mouse {"Drag sideways or use arrows to aim"}
-            else if g.ready {"Slide here to move the paddle"}
+        let status=if !text.is_empty() {text.trim()}
+            else if g.ready {"Slide to position  ·  Tap to fire"}
             else {"Catch Reactor Cells  ·  Dodge red bolts"};
         center(c,f,status,360,1440,24,SOFT);
     }
@@ -272,7 +270,7 @@ fn aim_strip(c:&mut Canvas,f:&Fonts,ui:&Session,cancel:bool) {
     let color=if cancel {PINK}else{CYAN};
     let heading=if cancel {"Release to cancel".to_string()} else {
         let direction=if degrees<0 {"left"} else if degrees>0 {"right"} else {"straight up"};
-        let fire=if ui.aim==Aim::Keyboard && ui.mouse {"Click or Space"} else if ui.aim==Aim::Keyboard {"Space to fire"}else{"Release to fire"};
+        let fire=if ui.aim==Aim::Set {"Tap strip to fire"}else{"Release to fire"};
         format!("{}° {direction}   ·   {fire}",degrees.abs())
     };
     center(c,f,&heading,360,1314,32,if cancel {PINK}else{WHITE});
@@ -286,8 +284,7 @@ fn aim_strip(c:&mut Canvas,f:&Fonts,ui:&Session,cancel:bool) {
     }
     c.round_rect(Rect::new(cursor-5,1346,cursor+5,1385),5.,color);
     let hint=if cancel {"Drag back into the arena to aim"}
-        else if ui.aim==Aim::Keyboard && ui.mouse {"Move to position · Arrows to aim"}
-        else if ui.aim==Aim::Keyboard {"Use the arrow keys to adjust your shot"}
+        else if ui.aim==Aim::Set {"Drag in the arena to change your aim"}
         else {"Drag down here to cancel"};
     center(c,f,hint,360,1440,25,SOFT);
 }

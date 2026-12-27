@@ -18,10 +18,7 @@ const FRAME:Duration=Duration::from_nanos(16_666_667);
 const SAVE:Duration=Duration::from_secs(10);
 const STEP:f64=1./120.;
 
-#[cfg(not(feature="legacy-preview"))]
 const SAVE_DIR:&str=concat!("/data/",env!("CARGO_PKG_NAME"));
-#[cfg(feature="legacy-preview")]
-const SAVE_DIR:&str="/data/breaker";
 
 fn main()->io::Result<()> {
     let mut screen=Screen::open()?;

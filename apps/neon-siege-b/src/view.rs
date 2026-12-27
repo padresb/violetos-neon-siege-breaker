@@ -264,10 +264,8 @@ fn guide(c:&mut Canvas,f:&Fonts,ui:&mut Session,tab:u8) {
     }
     if tab==0 {
         for (i,(title,a,b)) in [
-            if ui.mouse {("Position and fire","Move the pointer to steer the paddle.","Click or press Space to fire.")}
-            else {("Aim your serve","Drag up from the strip or aim in the arena.","Release to fire. Drag down to cancel.")},
-            if ui.mouse {("Adjust the angle","Use arrow keys or drag sideways to aim.","Release to fire. Drag down to cancel.")}
-            else {("Move the paddle","Slide on the strip before or after launch.","Once in play, drag in the arena to steer.")},
+            ("Aim your serve","Drag up from the strip or aim in the arena.","Release to fire. Drag down to cancel."),
+            ("Move the paddle","Slide along the strip. Tap it to serve.","After launch, drag in the arena to steer."),
             ("Aim the rebound","Catch the ball near an edge to send it","sideways. Clear every brick to advance."),
             ("Reactor Cells","Catch Reactor Cells with the paddle.","Dodge red bolts to avoid losing a life."),
             ("Build a combo","Break bricks in quick succession to fill","Overdrive for piercing shots and 1.4× points."),

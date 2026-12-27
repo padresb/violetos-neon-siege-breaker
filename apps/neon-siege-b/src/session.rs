@@ -23,8 +23,8 @@ const AIM_ENTRY:i32=STRIP_TOP-24;
 #[derive(Clone,Copy,Debug,PartialEq)]
 pub enum Aim {
     Idle,
-    Keyboard,
-    Drag { original:(f32,f32), cancel:bool, mouse_target:Option<f32> },
+    Set,
+    Drag { original:(f32,f32), cancel:bool, target:f32 },
 }
 
 #[derive(Clone, Copy)]
@@ -47,7 +47,7 @@ pub struct Session {
     pub countdown: u32, pub error: bool,
     pub buttons: Vec<(Rect,Action)>,
     pub fx: Vec<Fx>, pub dirty: bool, pub reset_fx: bool,
-    steering:i8, pub mouse:bool, mouse_stream:bool, pub aim:Aim,
+    steering:i8, pub aim:Aim,
     journal:Journal,
     parent: Page, touch: Option<Touch>,
 }
@@ -58,7 +58,7 @@ impl Session {
             game:Game::new(1,1), page:Page::Home, stats:Stats::default(),
             audio:true,music:true,sound_level:80,music_level:30,haptics:true,left:false,effects:true,
             active:false,countdown:0,error:false,buttons:vec![],fx:vec![],dirty:false,
-            reset_fx:true,steering:0,mouse:false,mouse_stream:false,aim:Aim::Idle,journal:Journal::default(),parent:Page::Home,touch:None,
+            reset_fx:true,steering:0,aim:Aim::Idle,journal:Journal::default(),parent:Page::Home,touch:None,
         }
     }
 
@@ -67,6 +67,7 @@ impl Session {
     fn change_page(&mut self,page:Page) {
         if self.page!=page {
             self.cancel_aim();
+            self.steering=0;
             self.buttons.clear();
             self.touch=None;
             self.page=page;
@@ -110,18 +111,16 @@ impl Session {
             if ready {
                 self.game.aim_serve(self.game.serve_angle()+self.steering as f32*0.5);
             } else {
-                self.game.target(self.game.paddle_x+self.steering as f32*16.);
+                self.game.target(self.game.paddle_target()+self.steering as f32*8.);
             }
         }
-        // Mouse packets arrive in bursts. Update the angle on the same
-        // 120 Hz clock as the arrows, with a short ease into the target.
-        if let Aim::Drag{mouse_target:Some(target),cancel:false,..}=self.aim {
+        // Follow the latest sample at 120 Hz even between touch events.
+        // Never queue old positions. The release below uses the exact endpoint.
+        if let Aim::Drag{target,cancel:false,..}=self.aim {
             let current=self.game.serve_angle();
             let delta=target-current;
             if delta.abs()>0.0001 {
-                let next=if delta.abs()<0.02 {target}
-                    else {current+(delta*0.24).clamp(-1.,1.)};
-                self.game.aim_serve(next);
+                self.game.aim_serve(if delta.abs()<0.02 {target} else {current+delta*0.38});
             }
         }
         self.game.step();
@@ -201,44 +200,24 @@ impl Session {
     }
 
     pub fn key(&mut self,code:u16,down:bool,seed:u64) {
-        // Only the dedicated Mac Preview supplies non-HID position samples.
-        // They move the bat without manufacturing presses on menus or buttons.
-        if code==0x42d0 && down {self.mouse=true;return;}
-        // The simulator coalesces ordinary touch moves heavily. Once the
-        // fast stream starts, never replay an older move over a newer one.
-        if (0x4400..0x46d0).contains(&code) || (0x4800..0x4ad0).contains(&code) {
-            if down && self.mouse && self.page==Page::Play && self.touch.is_some_and(|t|t.action==Action::Pad && t.y<STRIP_TOP) {
-                self.mouse_stream=true;
-                let x=(code&0x3ff) as i32;
-                if self.game.ready {
-                    self.point_serve(x,if code<0x4800 {720} else {STRIP_TOP});
-                } else {self.game.target(x as f32);}
-            }
-            return;
-        }
-        if (0x4000..0x42d0).contains(&code) {
-            if down && matches!(self.page,Page::Play|Page::Countdown)
-                && self.touch.is_none() && (self.game.ready || self.steering==0) {
-                self.mouse=true;
-                self.game.target((code-0x4000) as f32);
-            }
-            return;
-        }
         match code {
-            0x150|0x14f|0x104|0x107 if self.page==Page::Play && self.touch.is_none()=>{
-                let dir=if matches!(code,0x150|0x104) {-1} else {1};
-                if down {
+            0x150|0x14f if self.page==Page::Play=>{
+                let dir=if code==0x150 {-1} else {1};
+                // A touch owns new commands, but must not swallow a release.
+                if down && self.touch.is_none() && self.steering!=dir {
                     self.steering=dir;
                     if self.game.ready {
-                        if !self.mouse {self.game.hold_serve();}
-                        self.aim=Aim::Keyboard;
+                        self.game.hold_serve();
+                        self.aim=Aim::Set;
                         self.game.aim_serve(self.game.serve_angle().round()+dir as f32);
                     } else {
-                        self.game.target(self.game.paddle_x+dir as f32*16.);
+                        // Violet Agent can deliver both halves of a tap in
+                        // one frame. Apply a nudge independent of held motion.
+                        self.game.target(self.game.paddle_target()+dir as f32*24.);
                     }
-                } else if dir==self.steering {self.steering=0;}
+                } else if !down && dir==self.steering {self.steering=0;}
             }
-            0x12c|0x128 if down && self.touch.is_none()=>match self.page {
+            0x128 if down && self.touch.is_none()=>match self.page {
                 Page::Home=>self.activate(Action::Start,seed),
                 Page::Paused=>self.activate(Action::Resume,seed),
                 Page::Play=>self.activate(Action::Pad,seed),
@@ -272,45 +251,29 @@ impl Session {
     fn begin_aim(&mut self,x:i32,y:i32) {
         self.game.hold_serve();
         let b=self.game.balls[0];
-        let mouse_target=if self.mouse && self.touch.is_some_and(|t|t.y<STRIP_TOP) {
-            Some(self.game.serve_angle())
-        } else {None};
-        self.aim=Aim::Drag{original:(b.vx,b.vy),cancel:false,mouse_target};
-        self.point_serve(x,y);
+        let target=self.point_angle(x,y);
+        self.aim=Aim::Drag{original:(b.vx,b.vy),cancel:false,target};
+        self.game.aim_serve(target);
     }
 
-    fn point_serve(&mut self,x:i32,y:i32) {
-        if let Aim::Drag{cancel,original,mouse_target}=&mut self.aim {
-            *cancel=!(180..STRIP_TOP).contains(&y) || !(0..720).contains(&x);
-            if !*cancel {
-                // A click fires the shown shot. A horizontal drag trims the
-                // selected angle regardless of how near the ball it starts.
-                if let (Some(target),Some(t))=(mouse_target,self.touch) {
-                    let dx=x-t.x;
-                    let travel=dx.signum()*(dx.abs()-3).max(0);
-                    let start=original.0.atan2(-original.1).to_degrees();
-                    *target=(start+travel as f32*0.24).clamp(-MAX_SERVE_ANGLE,MAX_SERVE_ANGLE);
-                    return;
-                }
-                let b=self.game.balls[0];
-                // A short minimum lever arm damps finger jitter near the ball.
-                let angle=(x as f32-b.x).atan2((b.y-y as f32).max(48.));
-                self.game.aim_serve(angle.to_degrees());
-            }
-        }
+    fn point_angle(&self,x:i32,y:i32)->f32 {
+        let b=self.game.balls[0];
+        // Keep fine control near the launch point. At the paddle, a pixel
+        // of horizontal drift should move the guide by less than 0.4 degrees.
+        let angle=(x as f32-b.x).atan2((b.y-y as f32).max(150.));
+        angle.to_degrees().clamp(-MAX_SERVE_ANGLE,MAX_SERVE_ANGLE)
     }
 
     pub fn down(&mut self,x:i32,y:i32) {
-        self.mouse_stream=false;
         if matches!(self.aim,Aim::Drag{..}) {self.cancel_aim();}
         let action=self.hit(x,y);
-        self.touch=action.map(|action|Touch{action,x,y,origin:self.game.paddle_x,moved:false});
+        self.touch=action.map(|action|Touch{action,x,y,origin:self.game.paddle_target(),moved:false});
         self.slider(x);
         if action==Some(Action::Pad) {
             self.steering=0;
             if self.game.ready && y<STRIP_TOP {
                 self.begin_aim(x,y);
-            } else if y>=STRIP_TOP || self.mouse {
+            } else if y>=STRIP_TOP {
                 // Show the paddle position again when switching from the keys.
                 // The selected angle stays in the docked ball's velocity.
                 self.aim=Aim::Idle;
@@ -320,9 +283,11 @@ impl Session {
     }
 
     pub fn drag(&mut self,x:i32,y:i32) {
-        if self.mouse_stream {return;}
-        if matches!(self.aim,Aim::Drag{..}) {
-            self.point_serve(x,y);
+        if let Aim::Drag{original,cancel:was_canceled,target}=self.aim {
+            let boundary=if was_canceled {AIM_ENTRY+1} else {STRIP_TOP};
+            let cancel=!(180..boundary).contains(&y) || !(0..720).contains(&x);
+            let target=if cancel {target} else {self.point_angle(x,y)};
+            self.aim=Aim::Drag{original,cancel,target};
             return;
         }
         self.slider(x);
@@ -331,13 +296,13 @@ impl Session {
             t.moved |= dx.abs().max((y-t.y).abs())>8;
             if t.action==Action::Pad && self.page==Page::Play {
                 if self.game.ready && t.y>=STRIP_TOP && y<STRIP_TOP {
-                    if y<=AIM_ENTRY {
+                    if (180..=AIM_ENTRY).contains(&y) && (0..720).contains(&x) {
                         // Finish the last strip movement, even if the entire
                         // gesture arrived between ticks. Lock that launch point.
                         self.game.dock_at_target();
                         self.begin_aim(x,y);
                     }
-                } else if t.y>=STRIP_TOP || self.mouse {
+                } else if t.y>=STRIP_TOP {
                     self.game.target(x as f32);
                 } else {
                     // Direct steering above the strip would obscure the ball.
@@ -353,12 +318,14 @@ impl Session {
     }
 
     pub fn up(&mut self,x:i32,y:i32,seed:u64) {
-        self.mouse_stream=false;
         self.drag(x,y);
         if let Some(t)=self.touch.take() {
             if matches!(t.action,Action::MusicLevel|Action::SoundLevel) {self.dirty=true;return;}
-            if let Aim::Drag{cancel,..}=self.aim {
-                if cancel {self.cancel_aim();} else {self.activate(Action::Pad,seed);}
+            if let Aim::Drag{cancel,target,..}=self.aim {
+                if cancel {self.cancel_aim();} else {
+                    self.game.aim_serve(target);
+                    self.activate(Action::Pad,seed);
+                }
                 return;
             }
             if t.action==Action::Pad && t.y>=STRIP_TOP && t.moved {
@@ -450,3 +417,11 @@ fn checksum(bytes:&[u8])->u32 {
 #[cfg(test)]
 #[path="session_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path="upgrade_tests.rs"]
+mod upgrade_tests;
+
+#[cfg(test)]
+#[path="gesture_play_tests.rs"]
+mod gesture_play_tests;

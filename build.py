@@ -12,8 +12,7 @@ package = repo[len("violetos-"):][:12].strip("-_")
 app = work/'apps'/package
 
 def run(mode):
-    phone = mode in ('phone','preview')
-    name = 'breaker' if mode=='preview' else package
+    phone = mode=='phone'
     home = work/'.cargo-home'
     if not home.exists():
         registry = ab.tc.find_cargo_home(sdk).resolve()
@@ -23,7 +22,6 @@ def run(mode):
     args = [cargo, 'test' if mode=='test' else 'build', '--offline']
     if phone:
         assert arch=='aarch64'
-        if mode=='preview': args += ['--features','legacy-preview']
         target = ab.build_initfs.ARCHES[arch]['target']
         env['CARGO_ENCODED_RUSTFLAGS'] += '\x1f--remap-path-prefix='+str(work)+'=/violet-workspace'
         args += ['--profile','agent','--target',target]
@@ -35,15 +33,15 @@ def run(mode):
     subprocess.run(args, cwd=work, env=env, check=True)
     if not phone: return
     code = (work/'target'/target/'agent'/package).read_bytes()
-    ab.elf_check.check({name:code}, allow_fixed=ab.elf_check.fixed_allowed(), arch=arch)
+    ab.elf_check.check({package:code}, allow_fixed=ab.elf_check.fixed_allowed(), arch=arch)
     code = ab.with_manifest(app,code)
     assert len(code)<8*1024*1024 and b'/Users/' not in code
-    out = work/'dist'/f'{name}-aarch64.elf'
+    out = work/'dist'/f'{package}-aarch64.elf'
     out.parent.mkdir(exist_ok=True)
     out.write_bytes(code)
     print(out,len(code),hashlib.sha256(code).hexdigest())
 
 if __name__=='__main__':
     mode = sys.argv[1] if len(sys.argv)>1 else 'phone'
-    if mode not in ('phone','preview','test','host'): raise SystemExit('choose phone, preview, test or host')
+    if mode not in ('phone','test','host'): raise SystemExit('choose phone, test or host')
     run(mode)

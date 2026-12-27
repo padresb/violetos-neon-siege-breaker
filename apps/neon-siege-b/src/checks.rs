@@ -80,6 +80,8 @@ fn gallery() {
     ui.down(198,686);
     capture(&mut ui,"aim-left");
     ui.drag(640,913);
+    for _ in 0..20 { ui.step(); }
+    assert!(ui.game.serve_angle()>49.);
     capture(&mut ui,"aim-bank");
     ui.drag(500,1310);
     capture(&mut ui,"aim-cancel");
@@ -300,7 +302,7 @@ fn independent_audio_controls() {
 }
 
 #[test]
-fn release_and_original_preview_keep_separate_save_locations() {
+fn all_builds_use_the_store_package_and_save_location() {
     let repo="violetos-neon-siege-breaker";
     let name=repo.strip_prefix("violetos-").unwrap();
     let id=&name[..12];
@@ -308,11 +310,7 @@ fn release_and_original_preview_keep_separate_save_locations() {
     assert_eq!(Path::new(env!("CARGO_MANIFEST_DIR")).file_name().unwrap(),id);
     assert_eq!(include_str!("../app.txt").trim(),"Neon Siege Breaker");
     assert_eq!(include_str!("../manifest.txt").trim(),"caps: audio-out");
-    if cfg!(feature="legacy-preview") {
-        assert_eq!(SAVE_DIR,"/data/breaker");
-    } else {
-        assert_eq!(SAVE_DIR,format!("/data/{id}"));
-    }
+    assert_eq!(SAVE_DIR,format!("/data/{id}"));
 }
 
 

@@ -215,7 +215,7 @@ fn reject_truncation_corruption_and_inconsistent_snapshot_lengths() {
 }
 
 #[test]
-fn strip_positions_before_launch_and_hover_tracks_before_and_after_launch() {
+fn strip_positions_before_launch_and_tracks_a_long_sweep_after_launch() {
     let mut ui=playing();
     ui.down(129,1360);
     advance(&mut ui,4);
@@ -226,36 +226,40 @@ fn strip_positions_before_launch_and_hover_tracks_before_and_after_launch() {
     ui.up(508,1360,0);
     advance(&mut ui,12);
     assert!((ui.game.paddle_x-508.).abs()<1. && ui.game.ready);
-    ui.key(0x4000+110,true,0);
+    ui.down(508,1360);
+    ui.drag(110,1360);
     advance(&mut ui,10);
     assert!((ui.game.paddle_x-110.).abs()<1.);
     assert_eq!(ui.game.paddle_x,ui.game.balls[0].x);
-    assert!(ui.game.ready && ui.mouse && ui.fx.is_empty());
-    ui.key(0x12c,true,0);
+    assert!(ui.game.ready && ui.fx.is_empty());
+    ui.up(110,1360,SEED);
+    tap(&mut ui,110,1360);
     assert!(!ui.game.ready);
+    ui.down(110,1360);
     for x in (94..625).chain((94..625).rev()) {
         // Keep an active ball in the arena throughout a long pointer sweep.
         ui.game.balls[0].y=1000.;
         ui.game.hazards.clear();
-        ui.key(0x4000+x,true,0);
+        ui.drag(x,1360);
         advance(&mut ui,2);
         if x==94 {advance(&mut ui,10);}
         assert!((ui.game.paddle_x-x as f32).abs()<1.);
     }
-    assert!(!ui.game.ready && ui.mouse);
+    ui.up(94,1360,SEED);
+    assert!(!ui.game.ready);
     ui.key(0x14f,true,0);
     advance(&mut ui,30);
     ui.key(0x14f,false,0);
     advance(&mut ui,20);
     let stop=ui.game.paddle_x;
-    assert!((stop-342.).abs()<1.);
+    assert!((stop-358.).abs()<1.);
     advance(&mut ui,30);
     assert!((ui.game.paddle_x-stop).abs()<0.1);
     assert!(!ui.game.ready);
     ui.key(0x129,true,0);
     assert_eq!(ui.page,Page::Paused);
     let paused=ui.game.encode();
-    ui.key(0x4000+650,true,0);
+    ui.drag(650,1360);
     advance(&mut ui,30);
     assert_eq!(ui.game.encode(),paused);
 }
@@ -454,12 +458,13 @@ fn drag_aim_locks_the_origin_and_launches_once_at_release_coordinates() {
     s.down(220,951);
     assert!((s.game.serve_angle()+45.).abs()<0.001);
     s.drag(420,390);
+    advance(&mut s,20);
     assert_eq!(s.game.serve_angle(),0.);
     s.drag(690,1100);
+    advance(&mut s,20);
     assert!((s.game.serve_angle()-60.).abs()<0.001);
-    s.key(0x4000+40,true,0);
     s.key(0x14f,true,0);
-    s.key(0x12c,true,0);
+    s.key(0x128,true,0);
     advance(&mut s,250);
     assert_eq!((s.game.paddle_x,s.game.balls[0].x),(420.,420.));
     assert!(s.game.ready && s.fx.is_empty() && s.game.hazards.is_empty());
@@ -500,12 +505,12 @@ fn canceled_or_interrupted_aim_never_fires_or_repositions_the_paddle() {
 }
 
 #[test]
-fn keyboard_adjustment_holds_direction_until_space_then_returns_to_steering() {
+fn keyboard_adjustment_holds_direction_until_return_then_returns_to_steering() {
     let mut s=playing();
     s.key(0x150,true,0);
     advance(&mut s,220);
     s.key(0x150,false,0);
-    assert_eq!(s.aim,Aim::Keyboard);
+    assert_eq!(s.aim,Aim::Set);
     assert_eq!(s.game.paddle_x,360.);
     assert!((s.game.serve_angle()+60.).abs()<0.001);
     s.key(0x14f,true,0);
@@ -517,7 +522,7 @@ fn keyboard_adjustment_holds_direction_until_space_then_returns_to_steering() {
     assert_eq!(s.aim,Aim::Idle);
     assert_eq!(s.game.paddle_x,285.);
     assert!((s.game.serve_angle()+59.).abs()<0.001);
-    s.key(0x12c,true,0);
+    s.key(0x128,true,0);
     assert!(!s.game.ready && s.game.balls[0].vx<0.);
     s.key(0x14f,true,0);
     advance(&mut s,4);
@@ -590,7 +595,7 @@ fn slide_then_aim_in_one_gesture_locks_the_last_strip_position() {
     assert!(matches!(s.aim,Aim::Drag{cancel:false,..}));
     for x in (160..=640).step_by(8) {
         s.drag(x,851);
-        advance(&mut s,2);
+        advance(&mut s,20);
         assert_eq!((s.game.paddle_x,s.game.balls[0].x),(460.,460.));
         assert!(s.game.ready);
         let expected=((x-460) as f32).atan2(300.).to_degrees();
@@ -615,109 +620,174 @@ fn slide_then_aim_in_one_gesture_locks_the_last_strip_position() {
 }
 
 #[test]
-fn mouse_and_keyboard_can_position_and_aim_simultaneously() {
-    for click in [true,false] {
-        let mut s=playing();
-        s.key(0x42d0,true,0);
-        s.key(0x150,true,0);
-        for x in (180..=540).step_by(6) {
-            s.key(0x4000+x,true,0);
-            advance(&mut s,2);
-            assert_eq!(s.game.balls[0].x,s.game.paddle_x);
-        }
-        s.key(0x150,false,0);
-        advance(&mut s,15);
-        let b=s.game.balls[0];
-        assert!((b.x-540.).abs()<0.01 && b.vx<0.);
-        if click {
-            s.down(540,1149);
-            s.key(0x4400+542,true,0);
-            advance(&mut s,12);
-            s.up(542,1130,SEED);
-        } else {s.key(0x12c,true,SEED);}
-        let shot=s.game.balls[0];
-        assert!(!s.game.ready);
-        assert_eq!((b.x,b.vx,b.vy),(shot.x,shot.vx,shot.vy));
-        assert_eq!(s.fx.iter().filter(|e|e.event==Event::Launch).count(),1);
+fn touch_owns_the_gesture_and_tapping_the_strip_fires_the_selected_shot() {
+    let mut s=playing();
+    s.down(360,1350);
+    for x in (180..=540).step_by(6) {
+        s.drag(x,1350);
+        s.key(0x150,true,SEED);
+        s.key(0x128,true,SEED);
+        advance(&mut s,2);
+        assert!(s.game.ready && s.aim==Aim::Idle);
+        assert_eq!(s.game.balls[0].x,s.game.paddle_x);
     }
+    s.up(540,1350,SEED);
+    s.key(0x150,true,SEED);
+    advance(&mut s,100);
+    s.key(0x150,false,SEED);
+    let b=s.game.balls[0];
+    assert_eq!(b.x,540.);
+    assert!(b.vx<0.);
+    tap(&mut s,540,1350);
+    let shot=s.game.balls[0];
+    assert_eq!((shot.x,shot.vx,shot.vy),(b.x,b.vx,b.vy));
+    assert_eq!(s.fx.iter().filter(|fx|fx.event==Event::Launch).count(),1);
 }
 
 #[test]
-fn mouse_sweeps_are_smooth_even_near_ball_and_ignore_old_touch_moves() {
+fn near_ball_sweeps_are_smooth_and_settle_without_more_touch_events() {
     let mut s=playing();
-    s.key(0x4000+360,true,0);
     s.down(360,1151);
     let mut last=s.game.serve_angle();
-    let start=last;
     for x in (110..360).rev().chain(110..=360) {
-        s.key(0x4400+x,true,0);
-        s.drag(719,1300); // delayed phone sample must not cancel
-        s.key(0x4000+90,true,0);
+        s.drag(x,1151);
         s.step();
         let angle=s.game.serve_angle();
-        assert!((angle-last).abs()<=1.001 && s.game.ready);
+        assert!((angle-last).abs()<0.41 && s.game.ready);
         assert_eq!(s.game.paddle_x,360.);
-        if x==110 {assert!(angle < -34.);}
+        if x==110 {assert!(angle < -58.);}
         last=angle;
     }
-    advance(&mut s,32);
-    assert!((start-s.game.serve_angle()).abs()<0.001);
-    s.key(0x4400+700,true,0);
-    advance(&mut s,8);
+    advance(&mut s,20);
+    assert_eq!(s.game.serve_angle(),0.);
+    s.drag(700,918);
+    advance(&mut s,20);
     let shown=s.game.balls[0];
     s.up(700,918,SEED);
     let shot=s.game.balls[0];
     assert!(!s.game.ready);
     assert_eq!((shown.vx,shown.vy),(shot.vx,shot.vy));
-    s.key(0x4400+100,true,0);
+    s.drag(100,918);
     advance(&mut s,6);
     assert_eq!(s.game.paddle_x,360.);
 }
 
 #[test]
-fn preview_cancel_and_focus_loss_restore_original_angle() {
-    let mut s=playing();
-    s.key(0x42d0,true,0);
+fn cancel_has_a_margin_against_finger_drift_and_focus_loss() {
     for interrupt in [false,true] {
+        let mut s=playing();
         let initial=s.game.serve_angle();
         s.down(360,900);
-        s.key(0x4400+20,true,0);
+        s.drag(20,900);
         advance(&mut s,50);
         assert!(s.game.serve_angle()<0.);
-        s.key(0x4800+20,true,0);
+        s.drag(20,1300);
+        s.drag(20,1235);
         assert!(matches!(s.aim,Aim::Drag{cancel:true,..}));
         if interrupt {s.blur();}
-        s.up(20,1300,SEED);
+        s.up(20,1235,SEED);
         assert_eq!(s.game.serve_angle(),initial);
         assert!(s.game.ready && s.fx.is_empty());
     }
 }
 
 #[test]
-fn pointer_matches_held_arrow_speed_under_irregular_input() {
-    // 250 arena pixels per second maps to the same 60 degrees/s as an arrow.
+fn sparse_samples_keep_moving_the_guide_and_release_uses_the_final_point() {
+    // A one-second sweep at 60 degrees/s sampled at 120, 60, 40 and 30 Hz.
     for period in [1,2,3,4] {
         let mut s=playing();
-        s.key(0x42d0,true,0);
-        s.down(360,1150);
-        let start=s.game.serve_angle();
-        let mut previous=start;
+        s.down(504,901);
+        let mut previous=s.game.serve_angle();
         let mut updates=0;
         for tick in 1..=120 {
             if tick%period==0 {
-                let x=360-(tick*250/120);
-                s.key(0x4400+x,true,0);
+                let angle=(30.-tick as f32*0.5).to_radians();
+                s.drag(360+(angle.tan()*250.).round() as i32,901);
             }
             s.step();
             if tick%2==0 {
                 let a=s.game.serve_angle();
-                assert!(a<=previous+0.001 && previous-a<2.01);
+                assert!(a<=previous+0.001 && previous-a<1.8);
                 if previous-a>0.1 {updates+=1;}
                 previous=a;
             }
         }
-        assert!(updates>=57 && (start-previous-60.).abs()<4.);
-        advance(&mut s,30);
-        assert!((s.game.serve_angle()-(start-247.*0.24)).abs()<0.01);
+        assert!(updates>=57 && (previous+30.).abs()<2.);
+        s.drag(650,901);
+        s.step();
+        assert!(s.game.serve_angle()>previous);
+        s.up(110,901,SEED);
+        let b=s.game.balls[0];
+        assert!(b.vx<0. && (b.vx-b.vy).abs()<0.001);
     }
+}
+
+#[test]
+fn unassigned_keys_do_nothing_and_short_steering_taps_accumulate() {
+    let mut s=Session::new();
+    for code in [0x12c,0x42d0,0x4000+120,0x4400+300,0x4800+220] {
+        s.key(code,true,SEED);
+        assert_eq!(s.page,Page::Home);
+    }
+    s=playing();
+    let before=s.game.encode();
+    for code in [0x12c,0x42d0,0x4000+120,0x4400+300,0x4800+220] {
+        s.key(code,true,SEED);
+        s.key(code,false,SEED);
+    }
+    assert_eq!(s.game.encode(),before);
+    tap(&mut s,360,1350);
+    for _ in 0..4 {
+        s.key(0x14f,true,SEED);
+        s.key(0x14f,false,SEED);
+    }
+    advance(&mut s,16);
+    assert!((s.game.paddle_x-456.).abs()<0.01);
+    s.key(0x150,true,SEED);
+    s.step();
+    assert!(s.game.paddle_x<445.);
+    s.down(350,1350);
+    s.up(350,1350,SEED);
+    advance(&mut s,24);
+    assert!((s.game.paddle_x-350.).abs()<0.01);
+}
+
+#[test]
+fn consecutive_swipes_between_frames_do_not_lose_horizontal_travel() {
+    let mut s=playing();
+    tap(&mut s,360,1340);
+    for _ in 0..3 {
+        s.down(280,750);
+        s.up(340,750,SEED);
+    }
+    advance(&mut s,16);
+    assert!((s.game.paddle_x-540.).abs()<0.01);
+}
+
+#[test]
+fn quick_strip_exit_above_the_playfield_does_not_launch() {
+    for (x,y) in [(100,50),(-1,930),(720,720)] {
+        let mut s=playing();
+        s.down(300,1360);
+        s.up(x,y,SEED);
+        assert!(s.game.ready && s.fx.is_empty());
+    }
+}
+
+#[test]
+fn canceled_pause_touch_does_not_swallow_a_steering_release() {
+    let mut s=playing();
+    tap(&mut s,360,1340);
+    s.key(0x14f,true,SEED);
+    advance(&mut s,3);
+    s.down(655,90);
+    s.key(0x14f,false,SEED);
+    s.key(0x150,true,SEED); // No new steering while touching Pause.
+    s.up(555,350,SEED);
+    assert_eq!(s.page,Page::Play);
+    let target=s.game.paddle_target();
+    assert!(target>360.);
+    advance(&mut s,20);
+    assert_eq!(s.game.paddle_target(),target);
+    assert!((s.game.paddle_x-target).abs()<0.01);
 }

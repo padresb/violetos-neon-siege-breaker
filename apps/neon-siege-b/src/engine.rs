@@ -340,6 +340,10 @@ impl Game {
         self.launch();
     }
 
+    // Relative swipes and short taps may arrive together before a single
+    // physics tick. Accumulate from the last request, not the easing paddle.
+    pub fn paddle_target(&self) -> f32 { self.goal }
+
     pub fn target(&mut self, center: f32) {
         let half = self.paddle_w / 2.;
         if center.is_finite() {

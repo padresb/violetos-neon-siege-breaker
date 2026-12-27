@@ -10,16 +10,16 @@ Neon Siege Breaker is a portrait arcade game by Bret Padres. Break the brick for
   <img src="docs/screenshots/bloom.png" width="29%" alt="Wave 11 in progress">
 </p>
 
-## Version 1.0.0
+## Version 1.0.1
 
-The native release file is `neon-siege-b-violet-aarch64.elf`. Save data stays on the device. See the [release notes](RELEASE-NOTES.md) and [third-party notices](THIRD-PARTY-NOTICES.txt).
+The [1.0.1 release](https://github.com/padresb/violetos-neon-siege-breaker/releases/tag/v1.0.1) includes the VioletOS game `neon-siege-b-violet-aarch64.elf`. Save data stays on the device. See the [release notes](RELEASE-NOTES.md) and [third-party notices](THIRD-PARTY-NOTICES.txt).
 
 ## Play
 
 - Slide along the lower strip to position the paddle before serving. Keep holding and drag up into the arena, or start there, to aim up to 60° left or right of vertical. The dots show wall bounces and the first impact against the current formation. Moving rows can shift before the ball reaches them.
 - Lift to fire, or drag back onto the strip and lift to cancel. For a quick serve, tap a target in the arena or tap the strip to fire from that position at the displayed angle.
 - In flight, slide on the strip for direct control or drag in the arena for relative control. Edge hits angle the rebound.
-- In the dedicated Neon Siege Mac Preview, move the pointer to position the paddle before or after launch. Aim with the arrow keys and fire with Space or a click. You can also hold the left button in the arena, drag sideways to adjust the displayed angle and release to fire. Drag down to the strip to cancel. After launch the arrow keys steer the paddle.
+- In the official Violet Agent preview, hold the primary mouse button and drag to simulate a finger. Keep holding to steer, then release to lift your finger. Moving the pointer without pressing does not send a touch.
 - Watch the weapon ports on gold Armored and green Pulse bricks. The muzzle charges for 0.65 seconds. Destroy the charging brick before it fires to cancel the shot. When moving bricks overlap, the front brick takes the first hit. A destroyed Dread Core fires five bolts.
 - Catch Reactor Cells with the paddle. Each symbol identifies a different effect. Laser Battery fires automatically. Bolt Shield blocks bolts for up to 12 seconds or saves the last ball once.
 - **Pause** saves the current run. Leaving the app pauses play. Returning to a moving ball starts a three-second countdown. **New game** asks for confirmation before ending an existing run. **Records** shows the top five completed scores and lifetime totals.
@@ -36,22 +36,24 @@ python3 -B build.py phone
 swift -module-cache-path .build/ModuleCache gallery.swift
 ```
 
-The phone build verifies the ARM64 executable and embeds the manifest. Its output is `dist/neon-siege-b-aarch64.elf`. The repository name `violetos-neon-siege-breaker` maps to package ID `neon-siege-b` and display name **Neon Siege Breaker**. Use this exact package ID when installing in Violet Preview so the app owns its save directory.
+The phone build verifies the ARM64 executable and embeds the manifest. Its output is `dist/neon-siege-b-aarch64.elf`. The repository name `violetos-neon-siege-breaker` maps to package ID `neon-siege-b` and display name **Neon Siege Breaker**. Use the official, unmodified Violet Agent for play checks. Open its phone preview, pause any existing game, then install the game locally using the same package ID to keep your save.
 
-Tests cover the simulation, save recovery, touch input, rendering, sound and music. The suite includes 2,048 automated games. Their scores and outcomes measure stability, not player difficulty. The optional gallery command converts the test captures in `checks` to PNGs.
+```sh
+python3 -B "/Applications/Violet Agent.app/Contents/Resources/violet-runtime/tools/violet_emu.py" \
+  ctl --support-dir "$HOME/Library/Application Support/Violet Agent" \
+  apps install neon-siege-b "$PWD/dist/neon-siege-b-aarch64.elf" \
+  --title "Neon Siege Breaker" --manifest "$PWD/apps/neon-siege-b/manifest.txt" --launch
+```
+
+Check **About** for the version. Try positioning the paddle, holding a shot, canceling, serving and steering with taps and drags. Pause and reopen the game to verify progress.
+
+Tests cover the simulation, save recovery, touch input, rendering, sound and music. The suite includes 2,048 automated games, a touch-only run through the first two waves and a compatibility check using a synthetic 1.0.0 save. The optional gallery command converts the test captures in `checks` to PNGs.
 
 ## Saving progress
 
 The release keeps the run, settings and scores in `/data/neon-siege-b/run`. It saves on meaningful changes, every ten seconds during play, at life and wave transitions and on pause. A single worker serializes disk writes. It synchronizes the replacement file before marking it successful, keeps the previous checkpoint in `run.bak` and retries failed writes with a delay. Menu browsing alone does not write a save.
 
 If a checkpoint is damaged or missing, the game can restore the previous valid copy. Incompatible or unreadable saves are protected from replacement. If saving is disabled, keep the existing files and reopen the game with a compatible build. The current NSB2 session and game readers also accept NSB1 saves.
-
-Earlier local development builds used package ID `breaker`. The optional commands below support that existing Preview profile. Its save directory `/data/breaker` stays separate from the release profile.
-
-```sh
-python3 -B build.py preview
-python3 -B build.py test --features legacy-preview -- --include-ignored --nocapture
-```
 
 ## Implementation
 
