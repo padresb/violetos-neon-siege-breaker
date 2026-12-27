@@ -1,3 +1,21 @@
+# Neon Siege Breaker 1.0.2
+
+Aiming and steering are more responsive in 1.0.2. Your saved run, settings and records carry over.
+
+- Change direction just before you release and the shot follows the updated guide.
+- Slide along the bottom strip before serving and the paddle and ball move together immediately.
+- Once the ball is in play, the paddle responds faster to swipes and quick reversals.
+
+In Violet Agent, hold the mouse button down while dragging. We checked this in the official Preview. Physical phone controls have yet to be tested.
+
+## Installation and privacy
+
+The VioletOS game is `neon-siege-b-violet-aarch64.elf`. It runs offline, requests audio output only, and stores scores, settings and the current game locally. The release includes checksums, third-party notices and source archives for the Symphonia audio decoder.
+
+## Feedback
+
+[Open a GitHub issue](https://github.com/padresb/violetos-neon-siege-breaker/issues/new) or scan the code in **About**. Include the wave number, what happened, and whether you were playing on a phone or in Preview. Reports are public.
+
 # Neon Siege Breaker 1.0.1
 
 This update improves touch controls for aiming and steering. Your saved run, records and settings carry over from 1.0.0.

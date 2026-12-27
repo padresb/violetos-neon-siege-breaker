@@ -340,6 +340,13 @@ impl Game {
         self.launch();
     }
 
+    /// The strip places a docked ball directly. During play the paddle
+    /// continues to move on physics ticks, including during hit stop.
+    pub fn track_strip(&mut self, center: f32) {
+        self.target(center);
+        if self.ready { self.dock_at_target(); }
+    }
+
     // Relative swipes and short taps may arrive together before a single
     // physics tick. Accumulate from the last request, not the easing paddle.
     pub fn paddle_target(&self) -> f32 { self.goal }
@@ -354,9 +361,10 @@ impl Game {
     pub fn step(&mut self) {
         if self.over { return; }
         self.time += DT;
-        // One-thumb steering stays responsive even during impact freezes.
-        // Follow a new sample within two displayed frames at 60 Hz.
-        self.paddle_x += (self.goal - self.paddle_x) * 0.50;
+        // Cover nearly 98% of a move in one 60 Hz frame (two ticks).
+        // Finish subpixel corrections so the paddle never creeps at rest.
+        let dx = self.goal - self.paddle_x;
+        self.paddle_x = if dx.abs() < 1. { self.goal } else { self.paddle_x + dx * 0.85 };
         if self.ready {
             // Let the player time a launch against moving rows. Hazards and
             // timed cell effects only advance while a ball is in play.

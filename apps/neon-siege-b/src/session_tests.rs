@@ -645,23 +645,23 @@ fn touch_owns_the_gesture_and_tapping_the_strip_fires_the_selected_shot() {
 }
 
 #[test]
-fn near_ball_sweeps_are_smooth_and_settle_without_more_touch_events() {
+fn near_ball_sweeps_track_each_pixel_without_a_settling_delay() {
     let mut s=playing();
     s.down(360,1151);
     let mut last=s.game.serve_angle();
     for x in (110..360).rev().chain(110..=360) {
         s.drag(x,1151);
-        s.step();
         let angle=s.game.serve_angle();
         assert!((angle-last).abs()<0.41 && s.game.ready);
+        assert!((angle-((x-360) as f32).atan2(150.).to_degrees()).abs()<0.001);
+        s.step();
+        assert_eq!(s.game.serve_angle(),angle);
         assert_eq!(s.game.paddle_x,360.);
         if x==110 {assert!(angle < -58.);}
         last=angle;
     }
-    advance(&mut s,20);
     assert_eq!(s.game.serve_angle(),0.);
     s.drag(700,918);
-    advance(&mut s,20);
     let shown=s.game.balls[0];
     s.up(700,918,SEED);
     let shot=s.game.balls[0];
@@ -692,34 +692,55 @@ fn cancel_has_a_margin_against_finger_drift_and_focus_loss() {
 }
 
 #[test]
-fn sparse_samples_keep_moving_the_guide_and_release_uses_the_final_point() {
+fn sparse_samples_hold_the_latest_aim_and_release_uses_the_final_point() {
     // A one-second sweep at 60 degrees/s sampled at 120, 60, 40 and 30 Hz.
     for period in [1,2,3,4] {
         let mut s=playing();
         s.down(504,901);
-        let mut previous=s.game.serve_angle();
-        let mut updates=0;
+        let mut x=504;
         for tick in 1..=120 {
             if tick%period==0 {
                 let angle=(30.-tick as f32*0.5).to_radians();
-                s.drag(360+(angle.tan()*250.).round() as i32,901);
+                x=360+(angle.tan()*250.).round() as i32;
+                s.drag(x,901);
             }
+            let expected=((x-360) as f32).atan2(250.).to_degrees();
+            assert!((s.game.serve_angle()-expected).abs()<0.001);
             s.step();
-            if tick%2==0 {
-                let a=s.game.serve_angle();
-                assert!(a<=previous+0.001 && previous-a<1.8);
-                if previous-a>0.1 {updates+=1;}
-                previous=a;
-            }
+            assert!((s.game.serve_angle()-expected).abs()<0.001);
         }
-        assert!(updates>=57 && (previous+30.).abs()<2.);
         s.drag(650,901);
-        s.step();
-        assert!(s.game.serve_angle()>previous);
+        assert!(s.game.serve_angle()>45.);
         s.up(110,901,SEED);
         let b=s.game.balls[0];
         assert!(b.vx<0. && (b.vx-b.vy).abs()<0.001);
     }
+}
+
+#[test]
+fn strip_tracks_before_the_next_tick_and_steering_reverses_within_a_frame() {
+    let mut s=playing();
+    s.down(150,1360);
+    assert_eq!(s.game.paddle_x,150.);
+    for x in [540,250,719,0,360] {
+        s.drag(x,1360);
+        let expected=x.clamp(81,639) as f32;
+        assert_eq!((s.game.paddle_x,s.game.balls[0].x),(expected,expected));
+    }
+    s.up(360,1360,SEED);
+    assert!(s.game.ready);
+    tap(&mut s,360,1360);
+    s.down(360,1360);
+    for x in [540,180,360] {
+        let distance=(s.game.paddle_x-x as f32).abs();
+        s.drag(x,1360);
+        advance(&mut s,2);
+        assert!((s.game.paddle_x-x as f32).abs()<distance*0.03);
+        assert!(!s.game.ready);
+    }
+    s.up(360,1360,SEED);
+    advance(&mut s,4);
+    assert_eq!(s.game.paddle_x,360.);
 }
 
 #[test]

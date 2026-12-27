@@ -351,3 +351,45 @@ fn full_guide_tracks_the_paddle_and_held_drag_before_release() {
     ui.up(600,710,0);
     assert!(!ui.game.ready);
 }
+
+#[test]
+fn quick_sweeps_launch_along_the_rendered_guide_without_settling() {
+    let mut c=Canvas::new(720,1600);
+    let mut v=view::Renderer::new();
+    // Wave 1 is stationary. Sweep for 100 ms at 60 Hz, then lift on the
+    // very last frame. The last two cases reverse before another physics tick.
+    for x in (384i32..=684).step_by(12).chain([192,276]) {
+        let mut ui=Session::new();
+        ui.play(42);
+        v.draw(&mut c,&mut ui);
+        ui.down(360,901);
+        for frame in 1..=6 {
+            ui.drag(360+(x-360).abs()*frame/6,901);
+            ui.step();
+            ui.step();
+        }
+        if x<360 {ui.drag(x,901);}
+        v.draw(&mut c,&mut ui);
+        let shown=ui.game.balls[0];
+        let expected=(x as f32-shown.x).atan2(shown.y-901.).to_degrees();
+        assert!((ui.game.serve_angle()-expected).abs()<0.001,"stale guide at x={x}");
+        let mut tip=None;
+        ui.game.serve_path(|px,py,impact| {
+            if impact {tip=Some((px,py));}
+        });
+        let (px,py)=tip.expect("missing impact marker");
+        assert_eq!(c.px[py as usize*720+px as usize],art::CYAN,"marker at x={x}");
+
+        ui.up(x,901,42);
+        let shot=ui.game.balls[0];
+        assert!(!ui.game.ready);
+        assert_eq!((shot.vx,shot.vy),(shown.vx,shown.vy),"launch at x={x}");
+        for _ in 0..480 {
+            ui.step();
+            if ui.game.score>0 {break;}
+        }
+        assert!(ui.game.score>0,"no brick hit at x={x}");
+        let hit=ui.game.balls[0];
+        assert_eq!((hit.x,hit.y),(px,py),"first contact at x={x}");
+    }
+}

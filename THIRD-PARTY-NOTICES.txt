@@ -1,4 +1,4 @@
-Neon Siege Breaker 1.0.1 | Third-party notices
+Neon Siege Breaker 1.0.2 | Third-party notices
 
 These notices cover the Violet SDK and Rust dependencies for the native ARM64 build. Alternative licenses are identified in each package manifest.
 

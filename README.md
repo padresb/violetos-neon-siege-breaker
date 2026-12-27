@@ -10,9 +10,11 @@ Neon Siege Breaker is a portrait arcade brick breaker game. Break the brick form
   <img src="docs/screenshots/bloom.png" width="29%" alt="Wave 11 in progress">
 </p>
 
-## Version 1.0.1
+## Version 1.0.2
 
-The [1.0.1 release](https://github.com/padresb/violetos-neon-siege-breaker/releases/tag/v1.0.1) includes the VioletOS game `neon-siege-b-violet-aarch64.elf`. Save data stays on the device. See the [release notes](RELEASE-NOTES.md) and [third-party notices](THIRD-PARTY-NOTICES.txt).
+The dotted guide follows your touch as you aim, even when you change direction just before releasing. Slide along the strip to move the paddle and ball together before serving. Once the ball is in play, the paddle responds faster to swipes and reversals.
+
+The [1.0.2 release](https://github.com/padresb/violetos-neon-siege-breaker/releases/tag/v1.0.2) includes the VioletOS game `neon-siege-b-violet-aarch64.elf`. Save data stays on the device. See the [release notes](RELEASE-NOTES.md) and [third-party notices](THIRD-PARTY-NOTICES.txt).
 
 ## Play
 
@@ -47,7 +49,7 @@ python3 -B "/Applications/Violet Agent.app/Contents/Resources/violet-runtime/too
 
 Check **About** for the version. Try positioning the paddle, holding a shot, canceling, serving and steering with taps and drags. Pause and reopen the game to verify progress.
 
-Tests cover the simulation, save recovery, touch input, rendering, sound and music. The suite includes 2,048 automated games, a touch-only run through the first two waves and a compatibility check using a synthetic 1.0.0 save. The optional gallery command converts the test captures in `checks` to PNGs.
+Tests cover the simulation, save recovery, touch input, rendering, sound and music. The suite includes 2,048 automated games, a touch-only run through the first two waves, rapid aiming checks against the first brick hit and a compatibility check using a synthetic 1.0.0 save. The optional gallery command converts the test captures in `checks` to PNGs.
 
 ## Saving progress
 

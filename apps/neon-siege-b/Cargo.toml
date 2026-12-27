@@ -1,6 +1,6 @@
 [package]
 name = "neon-siege-b"
-version = "1.0.1"
+version = "1.0.2"
 authors = ["Bret Padres"]
 license = "MIT"
 description = "A neon brick-breaking arcade game for VioletOS"

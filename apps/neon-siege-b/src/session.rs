@@ -24,7 +24,7 @@ const AIM_ENTRY:i32=STRIP_TOP-24;
 pub enum Aim {
     Idle,
     Set,
-    Drag { original:(f32,f32), cancel:bool, target:f32 },
+    Drag { original:(f32,f32), cancel:bool },
 }
 
 #[derive(Clone, Copy)]
@@ -112,15 +112,6 @@ impl Session {
                 self.game.aim_serve(self.game.serve_angle()+self.steering as f32*0.5);
             } else {
                 self.game.target(self.game.paddle_target()+self.steering as f32*8.);
-            }
-        }
-        // Follow the latest sample at 120 Hz even between touch events.
-        // Never queue old positions. The release below uses the exact endpoint.
-        if let Aim::Drag{target,cancel:false,..}=self.aim {
-            let current=self.game.serve_angle();
-            let delta=target-current;
-            if delta.abs()>0.0001 {
-                self.game.aim_serve(if delta.abs()<0.02 {target} else {current+delta*0.38});
             }
         }
         self.game.step();
@@ -251,9 +242,8 @@ impl Session {
     fn begin_aim(&mut self,x:i32,y:i32) {
         self.game.hold_serve();
         let b=self.game.balls[0];
-        let target=self.point_angle(x,y);
-        self.aim=Aim::Drag{original:(b.vx,b.vy),cancel:false,target};
-        self.game.aim_serve(target);
+        self.aim=Aim::Drag{original:(b.vx,b.vy),cancel:false};
+        self.game.aim_serve(self.point_angle(x,y));
     }
 
     fn point_angle(&self,x:i32,y:i32)->f32 {
@@ -277,17 +267,19 @@ impl Session {
                 // Show the paddle position again when switching from the keys.
                 // The selected angle stays in the docked ball's velocity.
                 self.aim=Aim::Idle;
-                self.game.target(x as f32);
+                self.game.track_strip(x as f32);
             }
         }
     }
 
     pub fn drag(&mut self,x:i32,y:i32) {
-        if let Aim::Drag{original,cancel:was_canceled,target}=self.aim {
+        if let Aim::Drag{original,cancel:was_canceled}=self.aim {
             let boundary=if was_canceled {AIM_ENTRY+1} else {STRIP_TOP};
             let cancel=!(180..boundary).contains(&y) || !(0..720).contains(&x);
-            let target=if cancel {target} else {self.point_angle(x,y)};
-            self.aim=Aim::Drag{original,cancel,target};
+            self.aim=Aim::Drag{original,cancel};
+            // The guide and the launch share the same velocity, even if
+            // several moves and the lift arrive between physics ticks.
+            if !cancel {self.game.aim_serve(self.point_angle(x,y));}
             return;
         }
         self.slider(x);
@@ -297,13 +289,10 @@ impl Session {
             if t.action==Action::Pad && self.page==Page::Play {
                 if self.game.ready && t.y>=STRIP_TOP && y<STRIP_TOP {
                     if (180..=AIM_ENTRY).contains(&y) && (0..720).contains(&x) {
-                        // Finish the last strip movement, even if the entire
-                        // gesture arrived between ticks. Lock that launch point.
-                        self.game.dock_at_target();
                         self.begin_aim(x,y);
                     }
                 } else if t.y>=STRIP_TOP {
-                    self.game.target(x as f32);
+                    self.game.track_strip(x as f32);
                 } else {
                     // Direct steering above the strip would obscure the ball.
                     // Allow a relative gesture here, with no motion dead zone.
@@ -321,15 +310,10 @@ impl Session {
         self.drag(x,y);
         if let Some(t)=self.touch.take() {
             if matches!(t.action,Action::MusicLevel|Action::SoundLevel) {self.dirty=true;return;}
-            if let Aim::Drag{cancel,target,..}=self.aim {
+            if let Aim::Drag{cancel,..}=self.aim {
                 if cancel {self.cancel_aim();} else {
-                    self.game.aim_serve(target);
                     self.activate(Action::Pad,seed);
                 }
-                return;
-            }
-            if t.action==Action::Pad && t.y>=STRIP_TOP && t.moved {
-                self.game.dock_at_target();
                 return;
             }
             if t.moved || self.hit(x,y)!=Some(t.action) {return;}
