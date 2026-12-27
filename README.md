@@ -1,0 +1,69 @@
+# Neon Siege Breaker for VioletOS
+
+Neon Siege Breaker is a portrait arcade game by Bret Padres. Break the brick formations, catch Reactor Cells and dodge enemy fire. The game runs offline and requests only audio output. The native code is in `apps/neon-siege-b`. This is the native VioletOS version of the [web game](https://github.com/padresb/breaker).
+
+[Suggest a feature or report a bug](https://github.com/padresb/violetos-neon-siege-breaker/issues/new). GitHub issues are public. Include your wave and game version, and leave out any private information.
+
+<p align="center">
+  <img src="docs/screenshots/menu.png" width="29%" alt="The assembled neon brick wall and Start siege button">
+  <img src="docs/screenshots/aim.png" width="29%" alt="Dotted bank shot at 50 degrees to the right">
+  <img src="docs/screenshots/bloom.png" width="29%" alt="Wave 11 in progress">
+</p>
+
+## Version 1.0.0
+
+The native release file is `neon-siege-b-violet-aarch64.elf`. Save data stays on the device. See the [release notes](RELEASE-NOTES.md) and [third-party notices](THIRD-PARTY-NOTICES.txt).
+
+## Play
+
+- Slide along the lower strip to position the paddle before serving. Keep holding and drag up into the arena, or start there, to aim up to 60° left or right of vertical. The dots show wall bounces and the first impact against the current formation. Moving rows can shift before the ball reaches them.
+- Lift to fire, or drag back onto the strip and lift to cancel. For a quick serve, tap a target in the arena or tap the strip to fire from that position at the displayed angle.
+- In flight, slide on the strip for direct control or drag in the arena for relative control. Edge hits angle the rebound.
+- In the dedicated Neon Siege Mac Preview, move the pointer to position the paddle before or after launch. Aim with the arrow keys and fire with Space or a click. You can also hold the left button in the arena, drag sideways to adjust the displayed angle and release to fire. Drag down to the strip to cancel. After launch the arrow keys steer the paddle.
+- Watch the weapon ports on gold Armored and green Pulse bricks. The muzzle charges for 0.65 seconds. Destroy the charging brick before it fires to cancel the shot. When moving bricks overlap, the front brick takes the first hit. A destroyed Dread Core fires five bolts.
+- Catch Reactor Cells with the paddle. Each symbol identifies a different effect. Laser Battery fires automatically. Bolt Shield blocks bolts for up to 12 seconds or saves the last ball once.
+- **Pause** saves the current run. Leaving the app pauses play. Returning to a moving ball starts a three-second countdown. **New game** asks for confirmation before ending an existing run. **Records** shows the top five completed scores and lifetime totals.
+- **Settings** has separate switches and volume sliders for music and sound effects, plus Haptics, Left-handed and Extra effects. Turning off extra effects preserves firing warnings. VioletOS manages the default Home icon.
+- Tap the info button for **Play**, **Bricks**, **Reactor Cells** and **About**. About contains the creator credit and a QR code for feedback.
+
+## Build and test on Apple Silicon
+
+Install Violet Agent in Applications and install the Xcode command-line tools. Run these commands from the repository root. The build uses the installed SDK, its offline Cargo registry and the checked-in art and music.
+
+```sh
+python3 -B build.py test -- --include-ignored --nocapture
+python3 -B build.py phone
+swift -module-cache-path .build/ModuleCache gallery.swift
+```
+
+The phone build verifies the ARM64 executable and embeds the manifest. Its output is `dist/neon-siege-b-aarch64.elf`. The repository name `violetos-neon-siege-breaker` maps to package ID `neon-siege-b` and display name **Neon Siege Breaker**. Use this exact package ID when installing in Violet Preview so the app owns its save directory.
+
+Tests cover the simulation, save recovery, touch input, rendering, sound and music. The suite includes 2,048 automated games. Their scores and outcomes measure stability, not player difficulty. The optional gallery command converts the test captures in `checks` to PNGs.
+
+## Saving progress
+
+The release keeps the run, settings and scores in `/data/neon-siege-b/run`. It saves on meaningful changes, every ten seconds during play, at life and wave transitions and on pause. A single worker serializes disk writes. It synchronizes the replacement file before marking it successful, keeps the previous checkpoint in `run.bak` and retries failed writes with a delay. Menu browsing alone does not write a save.
+
+If a checkpoint is damaged or missing, the game can restore the previous valid copy. Incompatible or unreadable saves are protected from replacement. If saving is disabled, keep the existing files and reopen the game with a compatible build. The current NSB2 session and game readers also accept NSB1 saves.
+
+Earlier local development builds used package ID `breaker`. The optional commands below support that existing Preview profile. Its save directory `/data/breaker` stays separate from the release profile.
+
+```sh
+python3 -B build.py preview
+python3 -B build.py test --features legacy-preview -- --include-ignored --nocapture
+```
+
+## Implementation
+
+- `engine.rs` advances physics at 120 Hz. The row lookup filters collision candidates and shares the visible brick order with `arena.rs`. `engine/wave.rs` builds the opening waves and endless rotation. `engine/save.rs` stores the random generator, entity positions, velocities, timers, pending shots and score.
+- `session.rs` handles gestures, navigation and statistics. `journal.rs` manages checkpoints. `main.rs` handles the app lifecycle and targets 60 frames per second during gameplay.
+- `assembly.rs` animates the menu independently of gameplay. After the wall locks, only its animated region refreshes at 12.5 Hz. `hybrid.rs` draws the brick housings. `view.rs`, `arena.rs` and `art.rs` handle visual effects, gameplay and navigation.
+- `sound.rs` mixes effects with the streaming decoder in `music.rs` off the main thread. The nine mono MP3s use 16 kHz at 32 kb/s. The first track repeats on wave 10. Music pauses outside play. Initial levels are 80% effects and 30% music. Legacy saves use their existing sound switch for both channels.
+
+## Optional asset regeneration
+
+The checked-in game assets are ready to build. To regenerate the phone audio from the original web assets, run `sh pack-music.sh /path/to/web/assets` with ffmpeg on the path. The optional `pack-art.swift` script expects the original `Watcher-Hybrid-Matte.png` and `Hybrid-Matte.png` design sources in a local `concepts` folder. It writes the prefiltered BGRA textures used by the phone.
+
+## License
+
+The original game code and build scripts are available under the [MIT License](LICENSE). Artwork, music, screenshots and branding are [covered separately](ASSETS.md). See [third-party notices](THIRD-PARTY-NOTICES.txt) for dependency licenses and source links.

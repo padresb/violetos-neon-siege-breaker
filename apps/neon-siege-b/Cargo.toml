@@ -1,0 +1,19 @@
+[package]
+name = "neon-siege-b"
+version = "1.0.0"
+authors = ["Bret Padres"]
+license = "MIT"
+description = "A neon brick-breaking arcade game for VioletOS"
+repository = "https://github.com/padresb/violetos-neon-siege-breaker"
+edition = "2021"
+publish = false
+
+[features]
+# Only the existing BreakerQA profile owns the original save directory.
+legacy-preview = []
+
+[dependencies]
+violet.workspace = true
+qrcodegen = "1.8.0"
+symphonia-core = "0.5.5"
+symphonia-bundle-mp3 = { version = "0.5.5", default-features = false, features = ["mp3"] }

@@ -1,0 +1,15 @@
+target/
+.cargo-home/
+.build/
+*.app/
+dist/
+checks/
+*.log
+__pycache__/
+.DS_Store
+concepts/
+# Developer-only companion with local dependencies and Preview diagnostics.
+build-preview.py
+pointer_build.py
+pointer.swift
+preview-test.swift
